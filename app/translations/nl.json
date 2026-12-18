@@ -30,7 +30,7 @@
     "Homebridge not reachable": "Homebridge is niet bereikbaar",
     "No Homebridge set up": "Homebridge is niet geconfigureerd",
     "Not reachable: {names}": "Niet bereikbaar: {names}",
-    "{name}: {state} ({n} devices)": "{naam}: {staat} ({n} apparaten)",
+    "{name}: {state} ({n} devices)": "{name}: {state} ({n} apparaten)",
     "No devices yet. Enter your Homebridge address, port and PIN in Settings.": "Er zijn nog geen apparaten. Voer je Homebridge-adres, poort en pincode in onder ‘Instellingen’.",
     "Not connected to Homebridge yet.": "Nog niet verbonden met Homebridge.",
     "On": "Aan",
