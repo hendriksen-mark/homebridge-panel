@@ -68,7 +68,7 @@ Touch app for the Raspberry Pi (Linux) to control lights, smart plugs and heatin
   change display names; optionally hide the "General" room
 - **Scenes** per room, made on the panel from how the lights, switches, plugs, blinds and heating are now;
   devices can be left out; tap runs a scene, hold edits it; an active scene is highlighted; scenes can be added to the favorites
-- **Languages**: English, German, French, Italian, Spanish, Portuguese – selectable in the settings
+- **Languages**: English, German, French, Italian, Spanish and Portuguese – selectable in the settings
 - **Web setup**: set up the panel in a browser on a computer or phone (settings, rooms, devices, virtual devices,
   groups, scenes, weather places, backups); off by default, a browser connects once with a code from the panel
 - **Touch sounds**: an optional short click on every touch through the audio output (HDMI, jack or a speaker)
@@ -178,7 +178,7 @@ In the app (icon at the bottom left), stored in `~/.config/smarthome-panel/setti
 | Section | Setting | Behavior |
 |---|---|---|
 | Display | Appearance: Automatic (dark 7 pm – 7 am), Light, Dark, Dark blue, Purple | saved immediately |
-| Display | Language: System, English, Deutsch, Français, Italiano, Español, Português | saved immediately |
+| Display | Language: System or an available translation | saved immediately |
 | Display | Screen saver after: never, 1, 2, 5, 15 minutes; display off after: never, 5, 15, 30 minutes, 1 hour (after the screen saver started); upside down (180°) | saved immediately |
 | Rooms | Rooms and devices: rooms, display names, kind of sensors, switches and plugs (TV, washing machine …), menu entry, outdoor sensors, hidden devices, room of each device | saved immediately |
 | Rooms | Show the "General" room (on/off) | saved immediately |
@@ -212,11 +212,20 @@ are written in English and translated through the catalog (see below).
 ### Translations
 
 Texts are written in English in the code – `qsTr("…")` in QML, `tr("…")` in Python – and
-translated from `app/i18n_catalog.py` (one line per text: English, German, French, Italian,
-Spanish; Portuguese in `app/i18n_catalog_pt.py`). A `QTranslator` feeds the same catalog to QML, so no `.qm` files are needed.
-`tests/test_i18n.py` fails if a text has no translation or a translation loses a placeholder
-(`{name}`, `%1`). To add a language, add it to `LANGUAGES` and `FORMATS` in `app/i18n.py` and a
-column to the catalog.
+translations are stored in `app/translations/*.json`. The English file is the Weblate source
+catalog; each other file maps the same English strings to translated values. A `QTranslator`
+feeds this catalog to QML, so no `.qm` files are needed.
+
+To connect Weblate, add a component with file mask `app/translations/*.json`, base language file
+`app/translations/en.json`, and the **JSON file** format. The files are flat key/value JSON; leave
+the template for new translations empty. Weblate can then commit translator changes directly to
+the language files.
+
+Language files are discovered automatically at startup, using their filename as a Qt locale code
+(for example, `nl.json` or `pt_BR.json`). Missing or empty translations fall back to English.
+Qt supplies the language name and formatting for new locales. `tests/test_i18n.py` checks source
+coverage and placeholders (`{name}`, `%1`) in translated strings. When adding a source string,
+add it as a key and English value in `en.json`; language files can be updated through Weblate.
 
 ## Rooms and devices (`config.yaml`)
 
@@ -249,7 +258,8 @@ app/
   web/index.html       the web setup page
   weather.py           weather from Open-Meteo: forecast, place search
   i18n.py              language selection, number and date formats
-  i18n_catalog.py      translations (German, French, Italian, Spanish; Portuguese in i18n_catalog_pt.py)
+  i18n_catalog.py      loads translation catalogs
+  translations/        Weblate-compatible JSON catalogs, one per language
   config.py            config.yaml (Pydantic)
   manager.py           device management: polling, commands, scenes
   hap_types.py         HAP types ⇄ device state/commands

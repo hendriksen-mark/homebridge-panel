@@ -1,22 +1,32 @@
 """Languages: current language, translation of texts and number/date formats.
 
 Texts are written in English in the code: `tr("...")` in Python, `qsTr("...")` in QML.
-Translations live in `i18n_catalog.py`. Placeholders are `{name}` in Python and `%1` in QML.
-Adding a language: add it to LANGUAGES and FORMATS and a column to every catalog entry
-(or, like Portuguese, a separate dict merged in i18n_catalog.py)
-(tests/test_i18n.py checks that nothing is missing).
+Translations live in `translations/*.json`. Placeholders are `{name}` in Python and `%1`
+in QML. `tests/test_i18n.py` checks that nothing is missing and placeholders are preserved.
 """
 from __future__ import annotations
 
 import os
 
-from .i18n_catalog import CATALOG
+from PySide6.QtCore import QLocale
 
-# Language names in their own language (shown like this in the settings)
-LANGUAGES = {"en": "English", "de": "Deutsch", "fr": "Français", "it": "Italiano", "es": "Español", "pt": "Português"}
+from .i18n_catalog import CATALOG, LANGS
 
-# Qt locale, decimal point, thousands separator, date format (Qt date format)
-FORMATS = {
+
+def _locale(code: str) -> QLocale:
+    locale = QLocale(code.replace("-", "_"))
+    if locale.language() == QLocale.Language.C:
+        raise ValueError(f"Unsupported translation locale: {code}")
+    return locale
+
+
+LANGUAGES = {"en": "English"}
+for code in LANGS:
+    name = _locale(code).nativeLanguageName()
+    LANGUAGES[code] = name[0].upper() + name[1:]
+
+# Preserve the existing display formats; Qt supplies formats for new locales.
+_EXISTING_FORMATS = {
     "en": ("en_GB", ".", ",", "dddd, d MMMM"),
     "de": ("de_DE", ",", ".", "dddd, d. MMMM"),
     "fr": ("fr_FR", ",", " ", "dddd d MMMM"),
@@ -25,17 +35,30 @@ FORMATS = {
     "pt": ("pt_PT", ",", " ", "dddd, d 'de' MMMM"),
 }
 
+
+def _format(code: str) -> tuple[str, str, str, str]:
+    if code in _EXISTING_FORMATS:
+        return _EXISTING_FORMATS[code]
+    locale = _locale(code)
+    return (code.replace("-", "_"), locale.decimalPoint(), locale.groupSeparator(),
+            locale.dateFormat(QLocale.FormatType.LongFormat))
+
+
+FORMATS = {code: _format(code) for code in LANGUAGES}
 _language = "en"
 
 
 def system_language() -> str:
     """Language of the operating system (LANGUAGE/LC_ALL/LC_MESSAGES/LANG), English if unsupported."""
+    available = {language.replace("-", "_").lower(): language for language in LANGUAGES}
     for var in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
         value = os.environ.get(var, "")
         for part in value.split(":"):
-            code = part[:2].lower()
-            if code in LANGUAGES:
-                return code
+            code = part.split(".", 1)[0].split("@", 1)[0].replace("-", "_").lower()
+            if code in available:
+                return available[code]
+            if code.split("_", 1)[0] in available:
+                return available[code.split("_", 1)[0]]
     return "en"
 
 

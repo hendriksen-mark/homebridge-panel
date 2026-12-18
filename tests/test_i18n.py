@@ -1,12 +1,16 @@
-"""Every user-visible text has German, French, Italian and Spanish translations."""
+"""Translation catalogs and language selection."""
+import json
 import re
+import shutil
+import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 
 import pytest
 
 from app import i18n, settings
-from app.i18n_catalog import _ROWS, CATALOG, LANGS
+from app.i18n_catalog import CATALOG, LANGS, SOURCE, TRANSLATIONS
 from app.rooms import BUILTIN_DEFAULT
 
 APP = Path(__file__).resolve().parent.parent / "app"
@@ -48,26 +52,68 @@ def placeholders(text: str) -> Counter:
 
 def test_all_texts_are_translated():
     missing = sorted(t for t in source_texts() if needs_translation(t) and t not in CATALOG)
-    assert not missing, "Missing in app/i18n_catalog.py:\n" + "\n".join(missing)
+    assert not missing, "Missing in app/translations/en.json:\n" + "\n".join(missing)
 
 
 def test_no_unused_or_duplicate_entries():
-    counts = Counter(row[0] for row in _ROWS)
-    assert [t for t, n in counts.items() if n > 1] == []
+    assert SOURCE == {text: text for text in SOURCE}
     assert sorted(set(CATALOG) - source_texts()) == []
+    for language in LANGS:
+        assert not (TRANSLATIONS[language].keys() - SOURCE.keys())
 
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_translations_keep_placeholders(lang):
     for en, tr in CATALOG.items():
-        assert tr[lang].strip(), (lang, en)
-        assert placeholders(tr[lang]) == placeholders(en), (lang, en, tr[lang])
+        if tr[lang]:
+            assert tr[lang].strip(), (lang, en)
+            assert placeholders(tr[lang]) == placeholders(en), (lang, en, tr[lang])
 
 
 def test_languages_offered_in_settings():
     assert set(LANGS) | {"en"} == set(i18n.LANGUAGES)
     options = [v for v, _ in settings.FIELDS_BY_KEY["language"].options]
-    assert options == ["auto", "en", "de", "fr", "it", "es", "pt"]
+    assert options == ["auto", *i18n.LANGUAGES]
+
+
+def test_discovers_partial_translation_without_registration(tmp_path):
+    app = tmp_path / "app"
+    translations = app / "translations"
+    translations.mkdir(parents=True)
+    (app / "__init__.py").write_text("", encoding="utf-8")
+    for name in ("i18n.py", "i18n_catalog.py"):
+        shutil.copy(APP / name, app / name)
+    (translations / "en.json").write_text(
+        json.dumps({"Settings": "Settings", "Cancel": "Cancel"}), encoding="utf-8"
+    )
+    (translations / "nl.json").write_text(
+        json.dumps({"Settings": "Instellingen"}), encoding="utf-8"
+    )
+    (translations / "pt_BR.json").write_text(
+        json.dumps({"Settings": "Configurações", "Cancel": ""}), encoding="utf-8"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", """
+import os
+from app import i18n
+assert i18n.LANGUAGES["nl"] == "Nederlands"
+os.environ["LANGUAGE"] = "nl_NL.UTF-8"
+assert i18n.system_language() == "nl"
+i18n.set_language("nl")
+assert i18n.tr("Settings") == "Instellingen"
+assert i18n.tr("Cancel") == "Cancel"
+assert i18n.decimal_point() == ","
+assert i18n.locale_name() == "nl"
+os.environ["LANGUAGE"] = "pt-BR.UTF-8"
+assert i18n.system_language() == "pt_BR"
+i18n.set_language("pt_BR")
+assert i18n.tr("Settings") == "Configurações"
+assert i18n.tr("Cancel") == "Cancel"
+assert i18n.locale_name() == "pt_BR"
+"""],
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_lookup_and_formats():
