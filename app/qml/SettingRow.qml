@@ -45,7 +45,8 @@ Item {
 
         Loader {
             Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
-            sourceComponent: root.field.kind === "choice" ? choiceComponent
+            sourceComponent: root.field.key === "language" ? pageComponent
+                           : root.field.kind === "choice" ? choiceComponent
                            : root.field.kind === "toggle" ? toggleComponent
                            : root.field.kind === "action" ? actionComponent
                            : root.field.kind === "update" ? updateComponent
@@ -130,6 +131,8 @@ Item {
         Row {
             spacing: 6
             readonly property bool lowBatteries: root.field.key === "batteries_page" && panel.lowBatteryCount > 0
+            readonly property var languageOption: root.field.key === "language"
+                ? root.field.options.find(o => String(o.value) === String(root.value)) : null
             LineIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: parent.lowBatteries
@@ -140,8 +143,13 @@ Item {
                 color: Theme.err
             }
             Text {
+                objectName: "settingPageValue:" + root.field.key
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.field.key === "rooms_page" ? panel.roomEditor.summary
+                width: root.field.key === "language" ? Math.min(implicitWidth, Math.max(0, root.width * 0.45 - 26))
+                                                    : implicitWidth
+                elide: root.field.key === "language" ? Text.ElideRight : Text.ElideNone
+                text: root.field.key === "language" ? (parent.languageOption ? parent.languageOption.label : String(root.value))
+                    : root.field.key === "rooms_page" ? panel.roomEditor.summary
                     : root.field.key === "backups_page"
                       ? (panel.settings.backups.length === 1 ? qsTr("1 backup")
                          : qsTr("%1 backups").arg(panel.settings.backups.length))
@@ -167,16 +175,23 @@ Item {
         }
     }
 
-    // a page row opens its sub-page wherever it is tapped
+    // a page row or the language row opens wherever it is tapped
     MouseArea {
+        objectName: root.field.key === "language" ? "languagePickerButton" : ""
         anchors.fill: parent
-        enabled: root.field.kind === "page"
-        onClicked: root.actionRequested()
+        enabled: root.field.kind === "page" || root.field.key === "language"
+        onClicked: root.field.key === "language" ? root.editRequested() : root.actionRequested()
     }
-    activeFocusOnTab: root.field.kind === "page"
-    Accessible.role: root.field.kind === "page" ? Accessible.Button : Accessible.NoRole
-    Accessible.name: root.field.kind === "page" ? root.field.label : ""
-    Keys.onReturnPressed: if (root.field.kind === "page") root.actionRequested()
+    activeFocusOnTab: root.field.kind === "page" || root.field.key === "language"
+    Accessible.role: activeFocusOnTab ? Accessible.Button : Accessible.NoRole
+    Accessible.name: activeFocusOnTab ? root.field.label : ""
+    Keys.onReturnPressed: {
+        if (root.field.key === "language")
+            root.editRequested();
+        else if (root.field.kind === "page")
+            root.actionRequested();
+    }
+    Keys.onSpacePressed: if (root.field.key === "language") root.editRequested()
 
     Component {
         id: valueComponent

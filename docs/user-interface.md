@@ -562,10 +562,11 @@ off by itself and notes it in the log. Off by default; the setting stays on this
 
 ### Language
 
-The panel speaks English, German, French, Italian, Spanish and Portuguese. *System* follows the language of
-the operating system (English if it is none of these). The language switches immediately,
+Available languages depend on the installed translations. *System* follows the language of
+the operating system (English if it is unavailable). The language switches immediately,
 including dates, decimal separators and messages, and also applies to the on-screen keyboard
-layout (QWERTZ for German, AZERTY for French).
+layout (QWERTZ for German, AZERTY for French). Tap the current language to open the
+scrollable picker, where you can search by language name or code.
 
 ![Settings in German](images/settings-de.png)
 

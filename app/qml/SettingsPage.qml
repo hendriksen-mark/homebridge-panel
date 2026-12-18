@@ -92,7 +92,9 @@ Rectangle {
     // instant: the section saves at once (e.g. Wi-Fi for guests), otherwise the entry waits for "Apply"
     function editValue(field, value, instant) {
         const take = v => instant ? root.saveInstant(field.key, v) : root.setDraft(field.key, v);
-        if (field.kind === "text" || field.kind === "password") {
+        if (field.key === "language") {
+            languagePicker.choose(field.options, value);
+        } else if (field.kind === "text" || field.kind === "password") {
             textKeyboard.edit(field.label, String(value), text => {
                 const err = panel.settings.validate(field.key, text);
                 if (err === "")
@@ -284,6 +286,12 @@ Rectangle {
     TextKeyboard {
         id: textKeyboard
         objectName: "settingsKeyboard"
+    }
+
+    LanguagePicker {
+        id: languagePicker
+        objectName: "languagePicker"
+        onSelected: value => root.saveInstant("language", value)
     }
 
     ConfirmDialog {

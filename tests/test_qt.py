@@ -173,6 +173,114 @@ def test_qml_loads_without_warnings(tmp_path, size):
     assert (tmp_path / "dark-settings.png").stat().st_size > 10_000
 
 
+@pytest.mark.parametrize("size", [(720, 720), (800, 480), (1920, 1080)])
+def test_language_picker_search_scroll_and_save(qapp, tmp_path, size):
+    from PySide6.QtCore import QObject, QPointF, Qt
+    from PySide6.QtQml import QQmlApplicationEngine
+    from PySide6.QtQuick import QQuickItem, QQuickWindow
+    from PySide6.QtTest import QTest
+    from shiboken6 import Shiboken
+    from app import i18n
+    from app.qt.main import QML_DIR
+
+    ctl = make_controller(tmp_path)
+    engine = QQmlApplicationEngine()
+    engine.rootContext().setContextProperty("panel", ctl)
+    engine.rootContext().setContextProperty("initialWidth", size[0])
+    engine.rootContext().setContextProperty("initialHeight", size[1])
+    ctl.languageChanged.connect(engine.retranslate)
+    engine.load(QML_DIR / "Main.qml")
+    assert engine.rootObjects()
+    win = Shiboken.wrapInstance(Shiboken.getCppPointer(engine.rootObjects()[0])[0], QQuickWindow)
+    ctl.start()
+
+    def find(name, item=None):
+        for child in (item or win.contentItem()).childItems():
+            if child.objectName() == name and child.isVisible():
+                return child
+            if (hit := find(name, child)) is not None:
+                return hit
+        if item is None:
+            for child in win.contentItem().findChildren(QQuickItem):
+                if child.objectName() == name and child.isVisible():
+                    return child
+        return None
+
+    def tap(name):
+        assert pump_until(lambda: find(name) is not None), name
+        item = find(name)
+        point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
+        QTest.mouseClick(win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
+
+    try:
+        win.setProperty("settingsOpen", True)
+        assert pump_until(lambda: find("settingPageValue:language") is not None
+                          and find("settingPageValue:rooms_page") is not None)
+        language_text = find("settingPageValue:language")
+        rooms_text = find("settingPageValue:rooms_page")
+        assert language_text.property("font") == rooms_text.property("font")
+        assert language_text.property("color") == rooms_text.property("color")
+        tap("languagePickerButton")
+        tap("languageSearch")
+        assert pump_until(lambda: find("keyboardInput") is not None)
+        QTest.qWait(300)
+        for key in "deutsch":
+            tap("key:" + key)
+            QTest.qWait(20)
+        assert find("keyboardInput").property("text") == "deutsch"
+        tap("keyboardDone")
+        picker = win.findChild(QObject, "languagePicker")
+        assert pump_until(lambda: picker.property("query") == "deutsch")
+        assert pump_until(lambda: find("language:de") is not None)
+        assert find("languageList").property("count") == 1
+        tap("language:de")
+        assert pump_until(lambda: ctl.store.get("language") == "de")
+        assert i18n.language() == "de"
+
+        tap("languagePickerButton")
+        picker = win.findChild(QObject, "languagePicker")
+        assert picker.property("selectedValue") == "de"
+        tap("language:auto")
+        assert pump_until(lambda: ctl.store.get("language") == "auto")
+
+        tap("languagePickerButton")
+        picker = win.findChild(QObject, "languagePicker")
+        row_height = find("row:language").height()
+        options = [{"value": str(i), "label": "Language " + str(i)} for i in range(150)]
+        picker.setProperty("options", options)
+        listing = find("languageList")
+        assert pump_until(lambda: listing.property("count") == 150)
+        assert listing.property("contentHeight") > listing.height()
+        listing.setProperty("contentY", listing.property("contentHeight") - listing.height())
+        assert pump_until(lambda: find("language:149") is not None)
+        assert find("row:language").height() == row_height
+        picker.setProperty("query", "149")
+        assert pump_until(lambda: listing.property("count") == 1)
+        assert find("language:149") is not None
+        picker.setProperty("query", "no match")
+        assert pump_until(lambda: listing.property("count") == 0)
+        tap("languageSearchClear")
+        assert pump_until(lambda: listing.property("count") == 150)
+        tap("languagePickerCancel")
+        assert ctl.store.get("language") == "auto"
+        row = find("row:language")
+        row.setProperty("field", {"key": "language", "kind": "choice", "label": "Language",
+                                  "help": "", "options": [{"value": "auto", "label": "Long language name " * 20}]})
+        assert pump_until(lambda: find("settingPageValue:language").property("text").startswith("Long"))
+        label = find("settingPageValue:language")
+        assert label.implicitWidth() > label.width()
+        assert label.width() < row.width() * 0.45
+        QTest.qWait(300)
+        tap("languagePickerButton")
+        assert pump_until(lambda: find("languageList") is not None)
+    finally:
+        i18n.set_language("en")
+        ctl.shutdown()
+        win.close()
+        engine.deleteLater()
+        QCoreApplication.processEvents()
+
+
 def test_restart_app_action(qapp, tmp_path):
     ctl = make_controller(tmp_path)
     ctl.restart_argv = ["/usr/bin/python3", "-m", "app", "--fullscreen"]
