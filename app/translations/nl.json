@@ -475,7 +475,7 @@
     "Port": "Port",
     "Found in the Homebridge config under \"bridge\" → \"port\"": "Te vinden in de Homebridge-configuratie onder \"bridge\" → \"port\"",
     "PIN": "PIN",
-    "Format 123-45-678, found under \"bridge\" → \"pin\"": "Formaat 123-45-678, te vinden onder „bridge“ → „pin“",
+    "Format 123-45-678, found under \"bridge\" → \"pin\"": "Formaat 123-45-678, te vinden onder \"bridge\" → \"pin\"",
     "Apply": "Toepassen",
     "Applied. Reconnecting …": "Toegepast, Opnieuw verbinden …",
     "Testing connection …": "Verbinding wordt getest …",
